@@ -1,0 +1,24 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+        analyzer: ['~0.10.0', '~0.11.0']
+    name: Node ${{ matrix.node }}, analyzer ${{ matrix.analyzer }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - run: npm install --no-save "@custom-elements-manifest/analyzer@${{ matrix.analyzer }}"
+      - run: npm test

@@ -1,0 +1,50 @@
+{
+  "name": "cem-plugin-content-hints",
+  "version": "1.0.0",
+  "description": "A Custom Elements Manifest Analyzer plugin that records content hints from JSDoc: which slots take plain or formatted text, and a property's format and media type, so page builders and component generators can bind content to slots and props.",
+  "keywords": [
+    "custom-elements-manifest",
+    "custom-elements",
+    "cem",
+    "cem-plugin",
+    "analyzer",
+    "jsdoc",
+    "json-schema",
+    "page-builder",
+    "web-components"
+  ],
+  "homepage": "https://github.com/matthandus/cem-plugin-content-hints#readme",
+  "bugs": "https://github.com/matthandus/cem-plugin-content-hints/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/matthandus/cem-plugin-content-hints.git"
+  },
+  "license": "MIT",
+  "author": "Matt Hand",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "peerDependencies": {
+    "@custom-elements-manifest/analyzer": "^0.10.0 || ^0.11.0"
+  },
+  "devDependencies": {
+    "@custom-elements-manifest/analyzer": "^0.11.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
