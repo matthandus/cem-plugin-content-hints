@@ -1,6 +1,6 @@
 {
   "name": "cem-plugin-content-hints",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A Custom Elements Manifest Analyzer plugin that records content hints from JSDoc: which slots take plain or formatted text, and the format and media type of a property or of the fields of its object type, so page builders and component generators can bind content to slots and props.",
   "keywords": [
     "custom-elements-manifest",
