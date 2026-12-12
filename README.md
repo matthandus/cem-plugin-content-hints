@@ -7,7 +7,7 @@ A [Custom Elements Manifest Analyzer](https://custom-elements-manifest.open-wc.o
 A page builder places components and fills in their properties, and often lets editors bind a content field, such as a post's title, date or image, to a property. It matches fields to properties by their types, and it learns those from the manifest. Two things a manifest can't say on its own:
 
 - **Which slots take text.** Web components put text in slots, such as a button's label or a card's body. A builder that fills slots only with other components can't offer such a slot as a text field, or bind a title to it, unless it knows the slot takes text, and whether formatted text is allowed.
-- **What a string holds.** A TypeScript type says `string`, but not that the string is a date, a URL or an image's address, so a builder can't tell a date field or an image field fits it.
+- **What a string holds.** A TypeScript type says `string`, but not that the string is a date, a URL or an image's address, so a builder can't tell a date field or an image field fits it. The same goes for a string inside an object, such as each link in a list of tags.
 
 With this plugin, the source says so in JSDoc:
 
@@ -85,9 +85,36 @@ On a property, with a [JSON Schema](https://json-schema.org/understanding-json-s
 
 The member gets a `schema` object with them, and so does its attribute, matched by the attribute's `fieldName`.
 
+### Hints on the fields of an object type
+
+A property whose value is an object, or a list of objects, can carry hints for each field. Put `@format` and `@contentMediaType` on the field where its type is declared:
+
+```ts
+interface TagItem {
+  label: string;
+  /** @format uri-reference */
+  href?: string;
+}
+
+export class MyTagGroup extends LitElement {
+  @property({ type: Array }) tags: TagItem[] = [];
+}
+```
+
+The property's `schema` records them under `properties`, by field name, and under `items` for an array, as in JSON Schema:
+
+```json
+"schema": { "items": { "properties": { "href": { "format": "uri-reference" } } } }
+```
+
+- **Types it follows:** interfaces, with the interfaces they extend, type aliases and inline types such as `{ label: string; href?: string }[]`, through `T[]`, `Array<T>`, `readonly T[]` and unions with `undefined` or `null`, and into nested objects.
+- **Only types declared in the property's own file.** The analyzer gives plugins no type checker, so an imported type adds nothing. Declare the type next to the component, or repeat it there.
+- **Put each tag on its own line.** TypeScript only attaches a JSDoc comment that starts a line, so `{ label: string; /** @format uri */ href?: string }` on one line records nothing.
+- A property with tags of its own and on its fields gets both: `"schema": { "contentMediaType": "application/json", "items": { … } }`.
+
 ## How it applies hints
 
-- **It never overwrites a field** the manifest already has, from the source or from another plugin. A `schema` it adds to is merged, keeping existing keywords.
+- **It never overwrites a field** the manifest already has, from the source or from another plugin. A `schema` it adds to is merged, keeping existing keywords, nested ones included.
 - **Hints are inherited** with the slots, members and attributes they're on. A subclass's `@slotAccepts` for a slot it inherits replaces the inherited hint.
 - **Only what the analyzer kept.** A member it leaves out, such as one marked `@internal`, stays out. Methods are ignored, with a warning.
 - **Mixins** get `schema` on their members. The analyzer records no slots on mixins, so `@slotAccepts` has nothing to apply to there.

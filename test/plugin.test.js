@@ -241,3 +241,143 @@ export const Dated = (superClass) =>
 `);
   assert.deepEqual(member(declaration(manifest, 'Dated'), 'date').schema, { format: 'date' });
 });
+
+/** A Lit element with declarations ahead of the class, such as interfaces. */
+const litElementWith = (before, body) => `
+import { LitElement } from 'lit';
+import { property } from 'lit/decorators.js';
+
+${before}
+
+export class MyElement extends LitElement {
+${body}
+}
+
+customElements.define('my-element', MyElement);
+`;
+
+const hrefItems = { items: { properties: { href: { format: 'uri-reference' } } } };
+
+test("hints on an interface's fields are recorded under items for an array of it", () => {
+  const { manifest, warnings } = analyzeWithWarnings(
+    litElementWith(
+      `interface TagItem {
+  label: string;
+  /** The tag's link. @format uri-reference */
+  href?: string;
+}`,
+      '  @property({ type: Array }) tags: TagItem[] = [];'
+    ),
+    { lit: true }
+  );
+  const el = declaration(manifest, 'MyElement');
+  assert.deepEqual(member(el, 'tags').schema, hrefItems);
+  assert.deepEqual(attribute(el, 'tags').schema, hrefItems);
+  assert.notEqual(attribute(el, 'tags').schema.items, member(el, 'tags').schema.items);
+  assert.deepEqual(warnings, []);
+});
+
+test('inline types, Array<T>, readonly arrays and unions with undefined or null are followed', () => {
+  const { manifest } = analyzeWithWarnings(
+    litElementWith(
+      'export interface TagItem {\n  /** @format uri-reference */\n  href?: string;\n}',
+      `  @property({ type: Array }) inline: {
+    label: string;
+    /** @format uri-reference */
+    href?: string;
+  }[] = [];
+  @property({ type: Array }) generic: Array<TagItem> = [];
+  @property({ type: Array }) frozen: readonly TagItem[] = [];
+  @property({ type: Array }) optional: TagItem[] | undefined;
+  @property({ type: Array }) nullable: (TagItem | null)[] = [];`
+    ),
+    { lit: true }
+  );
+  const el = declaration(manifest, 'MyElement');
+  for (const name of ['inline', 'generic', 'frozen', 'optional', 'nullable']) {
+    assert.deepEqual(member(el, name).schema, hrefItems, name);
+  }
+});
+
+test('an object property gets properties, followed through aliases, extended interfaces and nested objects', () => {
+  const { manifest } = analyzeWithWarnings(
+    litElementWith(
+      `interface Linked {
+  /** @format uri */
+  href: string;
+}
+interface Card extends Linked {
+  image: Image;
+  /** @format uri-reference */
+  href: string;
+}
+type Image = {
+  /** @format uri-reference
+   * @contentMediaType image/* */
+  src: string;
+};
+type CardAlias = Card;`,
+      '  @property({ type: Object }) card: CardAlias = { href: "", image: { src: "" } };'
+    ),
+    { lit: true }
+  );
+  assert.deepEqual(member(declaration(manifest, 'MyElement'), 'card').schema, {
+    properties: {
+      href: { format: 'uri-reference' },
+      image: { properties: { src: { format: 'uri-reference', contentMediaType: 'image/*' } } }
+    }
+  });
+});
+
+test('own tags and field hints merge, and types without hints, imported or recursive types add nothing', () => {
+  const { manifest, warnings } = analyzeWithWarnings(
+    litElementWith(
+      `import type { Remote } from './remote.js';
+interface Plain { label: string; }
+interface Node {
+  children: Node[];
+  /** @format uri-reference */
+  href: string;
+}`,
+      `  @property({ type: Array }) plain: Plain[] = [];
+  @property({ type: Array }) remote: Remote[] = [];
+  @property({ type: Array }) mixed: (Plain | Node)[] = [];
+  @property({ type: Object }) tree?: Node;
+  /** @contentMediaType application/json */
+  @property({ type: Array }) described: Node[] = [];
+  items(): Node[] { return []; }`
+    ),
+    { lit: true }
+  );
+  const el = declaration(manifest, 'MyElement');
+  assert.equal(member(el, 'plain').schema, undefined);
+  assert.equal(member(el, 'remote').schema, undefined);
+  assert.equal(member(el, 'mixed').schema, undefined);
+  assert.deepEqual(member(el, 'tree').schema, { properties: { href: { format: 'uri-reference' } } });
+  assert.deepEqual(member(el, 'described').schema, {
+    items: { properties: { href: { format: 'uri-reference' } } },
+    contentMediaType: 'application/json'
+  });
+  assert.equal(member(el, 'items').schema, undefined);
+  assert.deepEqual(warnings, []);
+});
+
+test('nested hints the manifest already has are kept', () => {
+  const existing = {
+    name: 'existing',
+    analyzePhase({ ts, node, moduleDoc }) {
+      if (ts.isClassDeclaration(node)) {
+        const el = moduleDoc.declarations.find(item => item.name === 'MyElement');
+        el.members.find(item => item.name === 'tags').schema = { items: { properties: { href: { format: 'uri' } } } };
+      }
+    }
+  };
+  const source = litElementWith(
+    'interface TagItem {\n  /** @format uri-reference */\n  href?: string;\n  /** @format email */\n  owner?: string;\n}',
+    '  @property({ type: Array }) tags: TagItem[] = [];'
+  );
+  const manifest = analyze(source, { warn: () => {} }, { lit: true, before: [existing] });
+  assert.deepEqual(member(declaration(manifest, 'MyElement'), 'tags').schema, {
+    items: { properties: { href: { format: 'uri' }, owner: { format: 'email' } } }
+  });
+});

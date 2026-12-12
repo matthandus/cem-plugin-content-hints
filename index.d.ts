@@ -9,15 +9,22 @@ export interface SlotContentHints {
   accepts?: SlotContentKind[];
 }
 
+/** JSON Schema keywords describing a value, and the values inside it. */
+export interface ContentHintsSchema {
+  /** A JSON Schema `format`, such as `date`, `date-time`, `uri-reference` or `email`. */
+  format?: string;
+  /** A JSON Schema `contentMediaType`, such as `image/*` or `text/html`. */
+  contentMediaType?: string;
+  /** For an object type: the hints on its fields, by field name. */
+  properties?: Record<string, ContentHintsSchema>;
+  /** For an array: the hints on its items. */
+  items?: ContentHintsSchema;
+}
+
 /** The fields this plugin adds to a field member and its attribute. */
 export interface PropertyContentHints {
   /** JSON Schema keywords describing the property's value. */
-  schema?: {
-    /** A JSON Schema `format`, such as `date`, `date-time`, `uri-reference` or `email`. */
-    format?: string;
-    /** A JSON Schema `contentMediaType`, such as `image/*` or `text/html`. */
-    contentMediaType?: string;
-  };
+  schema?: ContentHintsSchema;
 }
 
 export interface ContentHintsOptions {
